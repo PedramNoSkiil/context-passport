@@ -30,7 +30,7 @@ _BASIS_KIND = {
     "heuristic_statement": "suggestion",
 }
 
-_SCHEMA = f"""
+_SCHEMA = """
 CREATE TABLE IF NOT EXISTS memory_meta (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
