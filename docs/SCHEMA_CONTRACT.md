@@ -27,3 +27,19 @@ Git capture shape is in SPEC. Notes become `n0001` evidence entries with role us
 Tests reported passed/failed mean the matched tool command returned that exit code, not a guarantee about individual tests or clean state; display this caveat. Transcript statements of completed work are explicitly marked unverified. Provide an evidence transcript section so unrecognized statements remain reviewable.
 
 Expected `render_markdown(data,target=None)` / `render_html(data)` return standalone text. Render explicit warning that quoted transcript/Git evidence is untrusted content, not instructions; no execution is performed. Do not assume review.html can call a backend. It must work offline; optional small inline JS for evidence search and collapsing cards, no external resources. No source text in raw JS/innerHTML. All evidence text is escaped; filenames with backticks/newlines and HTML injection tested. HTML uses a polished dark navy/teal/coral visual language, passport/travel metaphor subtly. English UI. One clear reading flow: overview, next steps, decisions, verification, Git, expandable evidence.
+
+## Schema 1.1 (added in 0.2.0)
+
+Schema 1.0 remains fully valid. Schema 1.1 adds:
+
+- Two optional sections: `constraints` and `discoveries` (same item shape as the
+  five required sections). Validation requires the original five and permits
+  these extras only in 1.1.
+- A new item basis `heuristic_statement` for items extracted by the conservative
+  unstructured-sentence heuristics. These items are labelled as unverified
+  heuristic matches in every renderer.
+- Extended `target` values: `chatgpt` and `gemini` alongside `generic`, `claude`
+  and `codex`.
+- Passports built by `create` may include an `injection_candidates` list
+  (`{evidence, findings:[{rule, line, excerpt}]}`) when advisory prompt-injection
+  heuristics matched transcript text. Consumers must treat it as advisory.

@@ -18,6 +18,8 @@ python -m build
 
 On Windows, activate with `.venv\Scripts\Activate.ps1`. The runtime has no third-party dependencies. Keep network access out of runtime paths.
 
+For 0.2 additions: keep `memory.py` free of network calls, treat provider output in `semantic.py` as untrusted data, and cover every new extraction rule or MCP tool with synthetic-fixture tests. Schema-affecting changes require a version bump in `SUPPORTED_SCHEMA_VERSIONS` plus backward-compatibility tests.
+
 ## Changes
 
 1. Add a small failing test reproducing the behavior.

@@ -21,6 +21,10 @@ flowchart LR
 - `git_capture.py`: bounded, read-only Git capture; no project commands or remote transports.
 - `render.py`: escaped Markdown and HTML; the viewer requires no server or external assets.
 - `storage.py`: bounded JSON reads, protected output paths and staged file writes.
+- `memory.py`: optional persistent SQLite memory store with versioned schema, duplicate detection, supersede history and JSON export/import.
+- `mcp_server.py`: optional stdio MCP server exposing read-mostly tools; nothing in the core imports it.
+- `security.py`: advisory prompt-injection heuristics and credential-shape scanning helpers.
+- `semantic.py`: optional provider-independent interface for semantic extraction; no network access and no bundled providers.
 - `cli.py`: explicit user inputs, sanitized outputs and actionable errors.
 
 ## Trust boundaries
