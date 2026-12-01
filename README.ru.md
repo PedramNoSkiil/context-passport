@@ -1,5 +1,7 @@
 # Context Passport
 
+> Примечание 0.2: новые возможности (постоянная память, профили handoff, MCP-сервер, security-check, эвристическое извлечение) описаны в [английском README](README.md) и в [CHANGELOG.md](CHANGELOG.md).
+
 **Меняйте AI-инструменты, не объясняя задачу заново.**
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md)

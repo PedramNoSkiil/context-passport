@@ -1,5 +1,7 @@
 # Context Passport
 
+> 0.2 说明：新增功能（持久化项目记忆、交接档案 profile、MCP 服务器、安全检查、启发式提取）记录在[英文 README](README.md) 与 [CHANGELOG.md](CHANGELOG.md) 中。
+
 **切换 AI 工具，不必从头解释。**
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md)

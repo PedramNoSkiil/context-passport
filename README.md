@@ -106,7 +106,7 @@ There is no scanning of `~/.claude`, `~/.codex`, browser profiles, or every conv
 
 ## Evidence before confidence
 
-Extraction is deterministic and literal, **not an AI-generated summary**. Explicit `Goal:`, `Decision:`, `Done:`, `Next:` and `Blocked:` statements populate the briefing. Unrecognized prose stays in the evidence transcript. Your first user request becomes a fallback goal; use `--goal` to override it.
+Extraction is deterministic and literal, **not an AI-generated summary**. Explicit `Goal:`, `Decision:`, `Done:`, `Next:` and `Blocked:` statements populate the briefing. Unstructured conversations are also scanned by conservative sentence heuristics (new in 0.2): decisions, completed work, pending work, bugs/blockers, constraints and discoveries are extracted as clearly labelled **heuristic matches** — each keeps its source evidence reference, is capped per section, and never overrides an explicit marker. Disable with `--no-heuristics`. Your first user request becomes a fallback goal; use `--goal` to override it.
 
 ```bash
 passport create --from ./session.md --out ./handoff \
@@ -129,9 +129,44 @@ Common credentials are scrubbed before any export is written: private keys, fami
 
 A new output directory uses private permissions where supported. Existing output files are not overwritten unless you pass `--force`, which replaces only the three managed files. Input/output collisions and output symlinks are rejected.
 
-## Scope of v0.1
+## Beyond the handoff: memory, profiles, MCP
 
-This release is a file-based handoff tool. It does not provide automatic cross-app session syncing, a global memory daemon, an MCP server, or an LLM summarizer. The intended first workflow is simple: **select → create → review → continue**.
+**Persistent project memory** (new in 0.2) keeps decisions and context across sessions in a local SQLite file — versioned schema, duplicate detection, supersede-with-history, export/import:
+
+```bash
+passport memory init --db ./project-memory.db
+passport memory from-passport --db ./project-memory.db ./search-passport
+passport memory search --db ./project-memory.db "why we chose SQLite"
+passport memory add --db ./project-memory.db --section decisions \
+  --kind confirmed_fact --text "We deploy on Mondays now." --supersede mem_0123456789abcdef
+```
+
+Entries separate `confirmed_fact`, `user_intent`, `suggestion` and `unverified_claim`, so a chat claim never masquerades as something you confirmed. See [docs/MEMORY.md](docs/MEMORY.md).
+
+**Handoff profiles** (new in 0.2) render the same passport at different depths:
+
+```bash
+passport prompt ./search-passport --profile compact    # short chat-ready briefing
+passport prompt ./search-passport --profile developer  # verification + git, no evidence dump
+passport prompt ./search-passport --profile security   # redactions, warnings, excluded paths
+passport prompt ./search-passport --profile task       # decision-aware continuation
+```
+
+See [docs/PROFILES.md](docs/PROFILES.md).
+
+**Optional MCP server** (new in 0.2, experimental) exposes read-mostly tools — passport overview, next steps, decisions, warnings, memory search and memory append — over stdio. Core functionality never depends on it:
+
+```bash
+passport mcp --passport ./search-passport --memory ./project-memory.db
+```
+
+See [docs/MCP.md](docs/MCP.md) for protocol notes and honest test coverage.
+
+**Security review** (new in 0.2): `passport security-check FILE` reports credential-shaped matches and advisory prompt-injection review candidates for a transcript or an existing passport. Read-only and best-effort.
+
+## Scope of v0.2
+
+Still a local, file-based tool: no cross-app session syncing, no daemon, no network calls, no bundled LLM provider. The optional semantic interface (`context_passport.semantic`) defines where an external provider *could* plug in, but none ships with the package and nothing calls the network by default. The intended workflow remains: **select → create → review → continue**, now with memory that persists between sessions.
 
 ## Development
 
