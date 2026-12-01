@@ -4,6 +4,8 @@ from contextlib import redirect_stderr, redirect_stdout
 import io
 import unittest
 
+from context_passport import __version__
+
 
 class CliHelpTests(unittest.TestCase):
     def test_help_and_version_need_no_credentials(self):
@@ -11,7 +13,7 @@ class CliHelpTests(unittest.TestCase):
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(main(["--version"]), 0)
-        self.assertIn("0.1.0", out.getvalue())
+        self.assertIn(__version__, out.getvalue())
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(main([]), 0)

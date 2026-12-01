@@ -28,7 +28,7 @@ class BuildPassportTests(unittest.TestCase):
             message("m0002", "assistant", "I will inspect the app."),
         )
         result = build_passport(source, source_name="session.md")
-        self.assertEqual(result["schema_version"], "1.0")
+        self.assertEqual(result["schema_version"], "1.1")
         self.assertEqual(result["sections"]["goal"], [{
             "text": "Add a keyboard-accessible search box.",
             "evidence": ["m0001"], "basis": "user_message",
