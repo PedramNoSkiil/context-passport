@@ -10,6 +10,10 @@ import re
 import shlex
 
 SECTION_NAMES = ("goal", "decisions", "completed", "next_steps", "blockers")
+# Schema 1.1 adds two optional sections for explicit and heuristic statements.
+# Schema 1.0 passports never contain them and remain fully valid.
+EXTRA_SECTION_NAMES = ("constraints", "discoveries")
+SUPPORTED_SCHEMA_VERSIONS = ("1.0", "1.1")
 SECTION_ALIASES = {
     "goal": "goal", "goals": "goal", "objective": "goal", "目标": "goal", "цель": "goal",
     "decision": "decisions", "decisions": "decisions", "决定": "decisions", "решение": "decisions",
@@ -18,11 +22,47 @@ SECTION_ALIASES = {
     "todo": "next_steps", "next_steps": "next_steps", "下一步": "next_steps", "далее": "next_steps",
     "blocked": "blockers", "blocker": "blockers", "blockers": "blockers",
     "阻塞": "blockers", "препятствие": "blockers",
+    "constraint": "constraints", "constraints": "constraints",
+    "requirement": "constraints", "requirements": "constraints",
+    "discovery": "discoveries", "discoveries": "discoveries",
+    "finding": "discoveries", "findings": "discoveries",
 }
+# Sentences recognized by the unstructured-extraction heuristics. Patterns are
+# deliberately conservative: a wrong omission is acceptable, a wrong claim is
+# not. Every match stays linked to its source message id.
+_HEURISTIC_RULES = (
+    ("decisions", re.compile(
+        r"\b(?:we|i)\s+(?:decided|chose|choosen|agreed|opted|switched|moved|settled)\b"
+        r"|\bthe\s+(?:plan|approach|design)\s+is\b"
+        r"|\binstead\s+of\b.{0,80}\b(?:we|i)\s+(?:will|use|should)\b", re.IGNORECASE)),
+    ("completed", re.compile(
+        r"\b(?:i|we|it|this|that)\s+(?:have\s+|just\s+)?"
+        r"(?:fixed|implemented|added|created|migrated|refactored|removed|finished|completed|shipped|resolved)\b"
+        r"|\b(?:fixed|implemented|finished|completed)\s+(?:the|this|that|all)\b", re.IGNORECASE)),
+    ("next_steps", re.compile(
+        r"\b(?:we|i)\s+(?:need\s+to|have\s+to|plan\s+to|going\s+to|will|should|must)\b"
+        r"|\b(?:TODO|FIXME)\b", re.IGNORECASE)),
+    ("blockers", re.compile(
+        r"\b(?:blocked|broken|fails?|failing|failed|crash(?:es|ed|ing)?|bugs?|regression|"
+        r"not\s+working|does\s?n[o']t\s+work|isn'?t\s+working|error|exception\s+thrown)\b",
+        re.IGNORECASE)),
+    ("constraints", re.compile(
+        r"\b(?:must\s+(?:not\s+)?(?:be|support|stay|remain|run|use)|can\s?n[o']t\s+use|"
+        r"cannot\s+use|constraint|requirements?\s+is|do\s+not\s+use|never\s+use)\b",
+        re.IGNORECASE)),
+    ("discoveries", re.compile(
+        r"\b(?:turns?\s+out|discovered|found\s+(?:that|out)|the\s+(?:root\s+)?cause\s+(?:was|is)|"
+        r"learned\s+that|apparently|insight|we\s+found)\b", re.IGNORECASE)),
+)
+_NEGATION = re.compile(
+    r"\b(?:not|never|n[o']t|hasn|haven|didn|doesn|won|can|cannot|ain)\b", re.IGNORECASE)
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9])|\n+")
+_HEURISTIC_LIMITS = {"goal": 0, "decisions": 25, "completed": 25, "next_steps": 40,
+                     "blockers": 25, "constraints": 25, "discoveries": 25}
 
 
 def _literal_sections(evidence):
-    sections = {name: [] for name in SECTION_NAMES}
+    sections = {name: [] for name in SECTION_NAMES + EXTRA_SECTION_NAMES}
     for message in evidence:
         if message["role"] not in {"user", "assistant"} or message["kind"] != "message":
             continue
@@ -65,6 +105,52 @@ def _literal_sections(evidence):
                     sections[destination].append(item)
     return sections
 
+
+def _normalize(text):
+    return re.sub(r"\s+", " ", text).strip().casefold()
+
+
+def _heuristic_sections(evidence, literal_texts):
+    """Extract candidate statements from unstructured sentences.
+
+    Heuristic matches are lower-confidence suggestions: they are labelled with
+    their own basis, capped per section, deduplicated against literal marker
+    statements, and always retain a reference to the source message. They never
+    override explicit Goal:/Decision:/Done:/Next: markers.
+    """
+    sections = {name: [] for name in ("decisions", "completed", "next_steps",
+                                      "blockers", "constraints", "discoveries")}
+    seen = set(literal_texts)
+    for message in evidence:
+        if message["role"] not in {"user", "assistant"} or message["kind"] != "message":
+            continue
+        text = message["text"]
+        if len(text) > 131072:
+            text = text[:131072]
+        for sentence in _SENTENCE_SPLIT.split(text):
+            sentence = sentence.strip()
+            if not 15 <= len(sentence) <= 400:
+                continue
+            matched = set()
+            for section, pattern in _HEURISTIC_RULES:
+                if section in matched or not pattern.search(sentence):
+                    continue
+                if section == "completed" and _NEGATION.search(sentence):
+                    # Negative, failed or negated work is never recorded as done.
+                    continue
+                matched.add(section)
+                normalized = _normalize(sentence)
+                if any(literal in normalized or normalized in literal
+                       for literal in literal_texts):
+                    continue
+                if len(sections[section]) >= _HEURISTIC_LIMITS[section]:
+                    continue
+                seen.add(normalized)
+                sections[section].append({
+                    "text": sentence, "evidence": [message["id"]],
+                    "basis": "heuristic_statement",
+                })
+    return {name: items for name, items in sections.items() if items}
 
 
 def _test_command(text):
@@ -124,9 +210,15 @@ def _tool_test_runs(evidence):
 
 def build_passport(
     transcript, title=None, target="generic", git=None, notes=None,
-    source_name="transcript", source_sha256="",
+    source_name="transcript", source_sha256="", heuristics=True,
 ):
-    """Capture literal statements and their source references, never inferred facts."""
+    """Capture literal statements and their source references, never inferred facts.
+
+    With heuristics enabled (the default), unstructured sentences are also
+    scanned for conservative statement patterns; those matches carry the
+    ``heuristic_statement`` basis and are always traceable to their source
+    message. Pass ``heuristics=False`` for marker-only extraction.
+    """
     evidence = [
         {name: getattr(message, name) for name in (
             "id", "role", "text", "locator", "timestamp", "kind", "tool_name", "call_id"
@@ -134,6 +226,10 @@ def build_passport(
         for message in transcript.messages
     ]
     sections = _literal_sections(evidence)
+    literal_texts = {_normalize(item["text"]) for items in sections.values() for item in items}
+    if heuristics:
+        for section, items in _heuristic_sections(evidence, literal_texts).items():
+            sections[section].extend(items)
     first_user = next((item for item in evidence if item["role"] == "user" and item["kind"] == "message"), None)
     if first_user and not sections["goal"]:
         sections["goal"].append({
@@ -157,7 +253,7 @@ def build_passport(
                              "kind": "user_note", "tool_name": None, "call_id": None})
             sections[section].append({"text": text.strip(), "evidence": [reference], "basis": "user_note"})
     return {
-        "schema_version": "1.0", "id": "cp_" + uuid4().hex,
+        "schema_version": "1.1", "id": "cp_" + uuid4().hex,
         "title": title or transcript.title or "Untitled handoff",
         "created_at": datetime.now(timezone.utc).isoformat(), "target": target,
         "source": {
@@ -170,7 +266,10 @@ def build_passport(
         "warnings": list(transcript.warnings) + [
             "Transcript statements are literal, unverified claims; review source evidence.",
             "A zero exit code records the test runner outcome, not independent verification of assertions.",
-        ],
+        ] + (["Some items were extracted by conservative sentence heuristics from unstructured text; "
+              "they carry the heuristic basis and need review."] if any(
+                  item.get("basis") == "heuristic_statement"
+                  for items in sections.values() for item in items) else []),
     }
 
 
@@ -179,13 +278,16 @@ def validate_passport(data):
     errors = []
     if not isinstance(data, dict):
         return ["passport must be a JSON object"]
-    if data.get("schema_version") != "1.0":
-        errors.append("unsupported schema_version; expected 1.0")
+    version = data.get("schema_version")
+    if version not in SUPPORTED_SCHEMA_VERSIONS:
+        errors.append(f"unsupported schema_version; expected {' or '.join(SUPPORTED_SCHEMA_VERSIONS)}")
+    version = version if version in SUPPORTED_SCHEMA_VERSIONS else "1.0"
     for key in ("id", "title", "created_at", "target"):
         if not isinstance(data.get(key), str) or not data[key]:
             errors.append(f"{key} must be a nonempty string")
-    if data.get("target") not in ("generic", "claude", "codex"):
-        errors.append("target must be generic, claude, or codex")
+    targets = ("generic", "claude", "codex", "chatgpt", "gemini")
+    if data.get("target") not in targets:
+        errors.append(f"target must be one of {', '.join(targets)}")
     source = data.get("source")
     if not isinstance(source, dict) or not isinstance(source.get("name"), str) or not isinstance(source.get("format"), str):
         errors.append("source must have string name and format")
@@ -227,9 +329,17 @@ def validate_passport(data):
             errors.append(f"{context} has invalid evidence references")
 
     sections = data.get("sections")
-    if not isinstance(sections, dict) or set(sections) != set(SECTION_NAMES):
-        errors.append("sections must contain goal, decisions, completed, next_steps, blockers")
+    required = set(SECTION_NAMES)
+    allowed = required | (set(EXTRA_SECTION_NAMES) if version == "1.1" else set())
+    if not isinstance(sections, dict) or not required <= set(sections) or not set(sections) <= allowed:
+        errors.append(
+            "sections must contain goal, decisions, completed, next_steps, blockers"
+            + ("; schema 1.1 may also include constraints and discoveries" if version == "1.1" else "")
+        )
         sections = {}
+    valid_basis = ("user_note", "user_message", "transcript_statement")
+    if version == "1.1":
+        valid_basis = valid_basis + ("heuristic_statement",)
     for name, items in sections.items():
         if not isinstance(items, list) or len(items) > 10000:
             errors.append(f"sections.{name} must be a bounded list")
@@ -238,7 +348,7 @@ def validate_passport(data):
             if not isinstance(item, dict) or not isinstance(item.get("text"), str):
                 errors.append(f"sections.{name} has an invalid item")
                 continue
-            if item.get("basis") not in ("user_note", "user_message", "transcript_statement"):
+            if item.get("basis") not in valid_basis:
                 errors.append(f"sections.{name} has invalid basis")
             references(item.get("evidence"), f"sections.{name}")
     runs = data.get("test_runs")
