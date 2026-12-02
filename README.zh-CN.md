@@ -70,4 +70,4 @@ Git 采集只读，不执行仓库代码，不读取未跟踪文件内容，不�
 
 格式与限制：[FORMATS.md](docs/FORMATS.md)。开发与测试：[CONTRIBUTING.md](CONTRIBUTING.md)。
 
-由 [PedramNoSkill](https://github.com/PedramNoSkill) 构建，使用 MIT 许可证。
+使用 MIT 许可证发布。

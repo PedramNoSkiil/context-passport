@@ -9,7 +9,7 @@ description = "Carry your work between AI tools. Local, reviewable handoffs with
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
-authors = [{name = "PedramNoSkill"}]
+authors = [{name = "Context Passport Contributors"}]
 keywords = ["ai", "claude", "codex", "handoff", "context", "local-first"]
 classifiers = [
   "Development Status :: 3 - Alpha",

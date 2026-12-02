@@ -70,4 +70,4 @@ passport conversations ./conversations.json
 
 [Форматы и ограничения](docs/FORMATS.md) · [Участие в разработке](CONTRIBUTING.md)
 
-Автор: [PedramNoSkill](https://github.com/PedramNoSkill). Лицензия MIT.
+Лицензия MIT.

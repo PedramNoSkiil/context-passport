@@ -1,6 +1,6 @@
 # Context Passport v0.1 implementation contract
 
-A local, network-free Python 3.10+ CLI creating reviewable, source-backed handoffs between AI coding tools. No LLM calls; no auto-discovery of private chat directories. User explicitly selects one transcript. No commands from transcript or repository are executed. Public owner: PedramNoSkill. Package: `context_passport`, CLI `context-passport` and `passport`.
+A local, network-free Python 3.10+ CLI creating reviewable, source-backed handoffs between AI coding tools. No LLM calls; no auto-discovery of private chat directories. User explicitly selects one transcript. No commands from transcript or repository are executed. Package: `context_passport`, CLI `context-passport` and `passport`.
 
 ## Responsibilities and contracts
 
