@@ -8,7 +8,7 @@ Turn an explicitly selected Claude or Codex transcript into a small, reviewable 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3ccfa0)](LICENSE)
 
-[English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Privacy](docs/PRIVACY.md) · [Formats](docs/FORMATS.md)
+[English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Privacy](docs/PRIVACY.md) · [Formats](docs/FORMATS.md) · [CLI reference](docs/CLI.md)
 
 ![Context Passport overview](docs/assets/banner.svg)
 
@@ -180,4 +180,4 @@ python -m build
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and the [release verification report](docs/REVIEW.md). Security reports: [SECURITY.md](SECURITY.md).
 
-Built by [PedramNoSkill](https://github.com/PedramNoSkill). MIT licensed.
+Released under the [MIT License](LICENSE).
